@@ -1,0 +1,955 @@
+// src/App.js
+import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import NavBar from './components/NavBar';
+import Dashboard from './components/Dashboard';
+import Accounts from './components/Accounts';
+import Payouts from './components/Payouts';
+import './index.css';
+
+export default function App() {
+  // Settings
+  const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'dark');
+  const [baseCurrency, setBaseCurrency] = useState(() => localStorage.getItem('baseCurrency') || 'USD');
+  const [exchangeRate, setExchangeRate] = useState(() => parseFloat(localStorage.getItem('exchangeRate')) || 5.2);
+
+  // Data states with localStorage
+  const [accounts, setAccounts] = useState(() => {
+    const saved = localStorage.getItem('accounts');
+    return saved ? JSON.parse(saved) : [
+      { id: 'acc1', name: 'Alpha Prop - Futuros', category: 'Futuros', type: 'Funded', status: 'Ativa', currency: 'USD', fundingInitial: 50000, fundingCurrent: 48000, profitSplit: 80, payoutFrequency: 'Bi-weekly', nextPayout: '2025-08-24', logo: '🏦' },
+      { id: 'acc2', name: 'Omega Prop - Forex', category: 'Forex', type: 'Challenge', status: 'Ativa', currency: 'USD', fundingInitial: 10000, fundingCurrent: 12000, profitSplit: 75, payoutFrequency: 'Monthly', nextPayout: '2025-09-01', logo: '💱' },
+      { id: 'acc3', name: 'My Personal', category: 'Pessoal', type: 'Pessoal', status: 'Ativa', currency: 'BRL', fundingInitial: 20000, fundingCurrent: 18000, profitSplit: 100, payoutFrequency: 'Anytime', nextPayout: 'N/A', logo: '👤' },
+      { id: 'acc4', name: 'CryptoHive', category: 'Crypto', type: 'Funded', status: 'Pausada', currency: 'USD', fundingInitial: 8000, fundingCurrent: 9200, profitSplit: 70, payoutFrequency: 'Weekly', nextPayout: '2025-08-17', logo: '₿' },
+    ];
+  });
+
+  const [payouts, setPayouts] = useState(() => {
+    const saved = localStorage.getItem('payouts');
+    return saved ? JSON.parse(saved) : [
+      { id: 1, accountId: 'acc1', date: '2025-07-06', requestedAmount: 3125, receivedAmount: 2500, currency: 'USD', method: 'Bank Wire', approvalDate: '2025-07-08', status: 'Completed' },
+      { id: 2, accountId: 'acc2', date: '2025-08-01', requestedAmount: 1600, receivedAmount: 1200, currency: 'USD', method: 'Wise', approvalDate: '2025-08-03', status: 'Completed' },
+      { id: 3, accountId: 'acc3', date: '2025-07-20', requestedAmount: 3000, receivedAmount: 3000, currency: 'BRL', method: 'PIX', approvalDate: '2025-07-20', status: 'Completed' },
+      { id: 4, accountId: 'acc4', date: '2025-06-15', requestedAmount: 1714, receivedAmount: 1200, currency: 'USD', method: 'Crypto', approvalDate: '2025-06-16', status: 'Completed' },
+      { id: 5, accountId: 'acc1', date: '2025-08-05', requestedAmount: 2250, receivedAmount: 1800, currency: 'USD', method: 'PayPal', approvalDate: '2025-08-07', status: 'Completed' },
+      { id: 6, accountId: 'acc2', date: '2025-08-09', requestedAmount: 533, receivedAmount: 400, currency: 'USD', method: 'Wise', approvalDate: '2025-08-10', status: 'Pending' },
+    ];
+  });
+
+  const [equityHistory, setEquityHistory] = useState(() => {
+    const saved = localStorage.getItem('equityHistory');
+    return saved ? JSON.parse(saved) : [
+      { accountId: 'acc1', date: '2025-06-01', balance: 50000 }, { accountId: 'acc1', date: '2025-07-01', balance: 51500 }, { accountId: 'acc1', date: '2025-08-01', balance: 48000 },
+      { accountId: 'acc2', date: '2025-06-01', balance: 10000 }, { accountId: 'acc2', date: '2025-07-01', balance: 10500 }, { accountId: 'acc2', date: '2025-08-01', balance: 12000 },
+      { accountId: 'acc3', date: '2025-06-01', balance: 20000 }, { accountId: 'acc3', date: '2025-07-01', balance: 22000 }, { accountId: 'acc3', date: '2025-08-01', balance: 18000 },
+      { accountId: 'acc4', date: '2025-06-01', balance: 8000 }, { accountId: 'acc4', date: '2025-07-01', balance: 7500 }, { accountId: 'acc4', date: '2025-08-01', balance: 9200 },
+    ];
+  });
+
+  // Save to localStorage
+  useEffect(() => {
+    localStorage.setItem('accounts', JSON.stringify(accounts));
+    localStorage.setItem('payouts', JSON.stringify(payouts));
+    localStorage.setItem('equityHistory', JSON.stringify(equityHistory));
+    localStorage.setItem('theme', theme);
+    localStorage.setItem('baseCurrency', baseCurrency);
+    localStorage.setItem('exchangeRate', exchangeRate.toString());
+  }, [accounts, payouts, equityHistory, theme, baseCurrency, exchangeRate]);
+
+  // Helper for currency conversion
+  function convertToBase(amount, fromCurrency) {
+    if (!amount || isNaN(amount)) return 0;
+    if (fromCurrency === baseCurrency) return amount;
+    if (fromCurrency === 'USD' && baseCurrency === 'BRL') return amount * (exchangeRate || 1);
+    if (fromCurrency === 'BRL' && baseCurrency === 'USD') return amount / (exchangeRate || 1);
+    return amount;
+  }
+
+  // Currency formatter
+  function fmt(amount) {
+    if (!amount || isNaN(amount)) return 'N/A';
+    return new Intl.NumberFormat(baseCurrency === 'BRL' ? 'pt-BR' : 'en-US', {
+      style: 'currency',
+      currency: baseCurrency,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(amount);
+  }
+
+  return (
+    <Router>
+      <div className={`${theme} font-sans min-h-screen flex ${theme === 'dark' ? 'bg-gray-900 text-gray-200' : 'bg-gray-100 text-gray-800'}`}>
+        <NavBar
+          theme={theme}
+          setTheme={setTheme}
+          baseCurrency={baseCurrency}
+          setBaseCurrency={setBaseCurrency}
+          exchangeRate={exchangeRate}
+          setExchangeRate={setExchangeRate}
+        />
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <Dashboard
+                  accounts={accounts}
+                  payouts={payouts}
+                  equityHistory={equityHistory}
+                  baseCurrency={baseCurrency}
+                  exchangeRate={exchangeRate}
+                  convertToBase={convertToBase}
+                  fmt={fmt}
+                />
+              }
+            />
+            <Route
+              path="/accounts"
+              element={
+                <Accounts
+                  accounts={accounts}
+                  setAccounts={setAccounts}
+                  baseCurrency={baseCurrency}
+                  fmt={fmt}
+                />
+              }
+            />
+            <Route
+              path="/payouts"
+              element={
+                <Payouts
+                  accounts={accounts}
+                  payouts={payouts}
+                  setPayouts={setPayouts}
+                  baseCurrency={baseCurrency}
+                  fmt={fmt}
+                />
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+    </Router>
+  );
+}
+
+// src/components/NavBar.js
+import React, { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Home, Wallet, DollarSign, Menu, X, Sun, Moon } from 'lucide-react';
+
+export default function NavBar({ theme, setTheme, baseCurrency, setBaseCurrency, exchangeRate, setExchangeRate }) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+  const isDark = theme === 'dark';
+
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: Home, path: '/' },
+    { id: 'accounts', label: 'Contas', icon: Wallet, path: '/accounts' },
+    { id: 'payouts', label: 'Payouts', icon: DollarSign, path: '/payouts' },
+  ];
+
+  const handleExchangeRateChange = (e) => {
+    const value = parseFloat(e.target.value);
+    if (!isNaN(value) && value > 0) {
+      setExchangeRate(value);
+    }
+  };
+
+  return (
+    <>
+      <div className={`hidden lg:flex flex-col w-64 p-4 ${isDark ? 'bg-gray-900' : 'bg-white'} h-screen sticky top-0 shadow-md`}>
+        <h1 className="text-2xl font-bold text-blue-500 mb-6">PropFirm Manager</h1>
+        <nav className="flex flex-col space-y-2">
+          {navItems.map(item => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.id}
+                to={item.path}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all font-medium ${
+                  location.pathname === item.path
+                    ? 'bg-blue-600 text-white shadow-lg'
+                    : isDark
+                    ? 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                }`}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="mt-auto space-y-4">
+          <button
+            onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            className={`w-full flex items-center gap-2 px-4 py-2 rounded-lg ${isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-200'}`}
+          >
+            {isDark ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{isDark ? 'Modo Claro' : 'Modo Escuro'}</span>
+          </button>
+          <select
+            value={baseCurrency}
+            onChange={(e) => setBaseCurrency(e.target.value)}
+            className={`w-full p-2 rounded-lg font-medium ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-800'}`}
+          >
+            <option value="USD">USD</option>
+            <option value="BRL">BRL</option>
+          </select>
+          {baseCurrency !== 'USD' && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">USD-BRL:</span>
+              <input
+                type="number"
+                value={exchangeRate}
+                onChange={handleExchangeRateChange}
+                className={`w-20 p-1.5 rounded-md ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}
+                min="0.01"
+                step="0.01"
+              />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="lg:hidden">
+        <header className={`sticky top-0 z-10 p-4 ${isDark ? 'bg-gray-900/80' : 'bg-white/80'} backdrop-blur-sm shadow-md`}>
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-blue-500">PropFirm Manager</h1>
+            <button onClick={() => setMobileMenuOpen(true)} className="p-2">
+              <Menu size={24} />
+            </button>
+          </div>
+        </header>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 bg-black/50 z-40" onClick={() => setMobileMenuOpen(false)}>
+            <div className={`fixed top-0 left-0 h-full w-64 p-4 ${isDark ? 'bg-gray-900' : 'bg-white'}`} onClick={(e) => e.stopPropagation()}>
+              <button onClick={() => setMobileMenuOpen(false)} className="absolute top-4 right-4">
+                <X size={24} />
+              </button>
+              <div className="mt-10 space-y-4">
+                <nav className="flex flex-col space-y-2">
+                  {navItems.map(item => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.id}
+                        to={item.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all font-medium ${
+                          location.pathname === item.path
+                            ? 'bg-blue-600 text-white shadow-lg'
+                            : isDark
+                            ? 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                        }`}
+                      >
+                        <Icon size={18} />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+                <button
+                  onClick={() => { setTheme(isDark ? 'light' : 'dark'); setMobileMenuOpen(false); }}
+                  className={`w-full flex items-center gap-2 px-4 py-2 rounded-lg ${isDark ? 'hover:bg-gray-700' : 'hover:bg-gray-200'}`}
+                >
+                  {isDark ? <Sun size={18} /> : <Moon size={18} />}
+                  <span>{isDark ? 'Modo Claro' : 'Modo Escuro'}</span>
+                </button>
+                <select
+                  value={baseCurrency}
+                  onChange={(e) => { setBaseCurrency(e.target.value); setMobileMenuOpen(false); }}
+                  className={`w-full p-2 rounded-lg font-medium ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-200 text-gray-800'}`}
+                >
+                  <option value="USD">USD</option>
+                  <option value="BRL">BRL</option>
+                </select>
+                {baseCurrency !== 'USD' && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">USD-BRL:</span>
+                    <input
+                      type="number"
+                      value={exchangeRate}
+                      onChange={handleExchangeRateChange}
+                      className={`w-20 p-1.5 rounded-md ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}
+                      min="0.01"
+                      step="0.01"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// src/components/Dashboard.js
+import React, { useState, useMemo } from 'react';
+import { AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { DollarSign, TrendingUp, Wallet, BarChart2, Download } from 'lucide-react';
+
+export default function Dashboard({ accounts, payouts, equityHistory, baseCurrency, exchangeRate, convertToBase, fmt }) {
+  const [period, setPeriod] = useState('month');
+  const [selectedCategory, setSelectedCategory] = useState('Todas');
+  const isDark = document.documentElement.classList.contains('dark');
+
+  const colors = {
+    primary: '#3B82F6',
+    success: '#10B981',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    chart: ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899']
+  };
+
+  // Filtered accounts
+  const filteredAccounts = useMemo(() => {
+    if (selectedCategory === 'Todas') return accounts;
+    return accounts.filter(acc => acc.category === selectedCategory);
+  }, [accounts, selectedCategory]);
+
+  // Filtered payouts based on period
+  const payoutsInPeriod = useMemo(() => {
+    const now = new Date('2025-08-10');
+    const msInDay = 24 * 60 * 60 * 1000;
+    const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+    return payouts.filter((p) => {
+      const d = new Date(p.date + 'T00:00:00');
+      const diffDays = Math.floor((now - d) / msInDay);
+
+      switch (period) {
+        case 'day': return diffDays <= 1;
+        case 'week': return diffDays <= 7;
+        case 'month': return diffDays <= 30;
+        case 'year': return diffDays <= 365;
+        case 'ytd': return d >= startOfYear;
+        default: return true;
+      }
+    });
+  }, [payouts, period]);
+
+  const filteredPayouts = useMemo(() => {
+    const filteredAccountIds = new Set(filteredAccounts.map(acc => acc.id));
+    return payoutsInPeriod.filter(p => filteredAccountIds.has(p.accountId));
+  }, [payoutsInPeriod, filteredAccounts]);
+
+  // Calculations for cards and charts
+  const totals = useMemo(() => {
+    const result = {
+      totalReceived: 0,
+      totalCapital: 0,
+      yieldPercentage: 0,
+      activeAccounts: filteredAccounts.filter(a => a.status === 'Ativa').length
+    };
+
+    filteredPayouts.forEach(p => {
+      result.totalReceived += convertToBase(p.receivedAmount, p.currency);
+    });
+
+    let totalInitialFunding = 0;
+    filteredAccounts.forEach(acc => {
+      result.totalCapital += convertToBase(acc.fundingCurrent, acc.currency);
+      totalInitialFunding += convertToBase(acc.fundingInitial, acc.currency);
+    });
+
+    if (totalInitialFunding > 0) {
+      result.yieldPercentage = (result.totalReceived / totalInitialFunding) * 100;
+    }
+
+    return result;
+  }, [filteredPayouts, filteredAccounts, baseCurrency, exchangeRate]);
+
+  // Chart data
+  const monthlyChartData = useMemo(() => {
+    const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'];
+    return months.map((month, idx) => {
+      const monthPayouts = filteredPayouts.filter(p => {
+        const d = new Date(p.date);
+        return d.getMonth() === idx && d.getFullYear() === 2025;
+      });
+      const total = monthPayouts.reduce((sum, p) => sum + convertToBase(p.receivedAmount, p.currency), 0);
+      return { month, value: total, payouts: monthPayouts.length };
+    });
+  }, [filteredPayouts, baseCurrency, exchangeRate]);
+
+  const categoryChartData = useMemo(() => {
+    const categories = {};
+    filteredPayouts.forEach(p => {
+      const account = accounts.find(a => a.id === p.accountId);
+      if (account) {
+        const cat = account.category;
+        if (!categories[cat]) categories[cat] = 0;
+        categories[cat] += convertToBase(p.receivedAmount, p.currency);
+      }
+    });
+    return Object.entries(categories).map(([name, value]) => ({ name, value: Math.round(value) }));
+  }, [filteredPayouts, accounts, baseCurrency, exchangeRate]);
+
+  const equityChartData = useMemo(() => {
+    const filteredAccountIds = new Set(filteredAccounts.map(acc => acc.id));
+    const relevantHistory = equityHistory.filter(h => filteredAccountIds.has(h.accountId));
+
+    const aggregatedHistory = relevantHistory.reduce((acc, curr) => {
+      const date = curr.date;
+      const account = accounts.find(a => a.id === curr.accountId);
+      if (account) {
+        if (!acc[date]) acc[date] = 0;
+        acc[date] += convertToBase(curr.balance, account.currency);
+      }
+      return acc;
+    }, {});
+
+    return Object.entries(aggregatedHistory)
+      .map(([date, value]) => ({ date, value }))
+      .sort((a, b) => new Date(a.date) - new Date(b.date));
+  }, [equityHistory, filteredAccounts, baseCurrency, exchangeRate]);
+
+  // Export data
+  const exportData = (type) => {
+    const data = { accounts, payouts, equityHistory };
+    if (type === 'csv') {
+      const accountCSV = accounts.map(acc => `${acc.id},${acc.name},${acc.category},${acc.type},${acc.status},${acc.currency},${acc.fundingInitial},${acc.fundingCurrent},${acc.profitSplit},${acc.payoutFrequency},${acc.nextPayout},${acc.logo}`).join('\n');
+      const payoutCSV = payouts.map(p => `${p.id},${p.accountId},${p.date},${p.requestedAmount},${p.receivedAmount},${p.currency},${p.method},${p.approvalDate},${p.status}`).join('\n');
+      const equityCSV = equityHistory.map(e => `${e.accountId},${e.date},${e.balance}`).join('\n');
+      const csv = `Accounts\nid,name,category,type,status,currency,fundingInitial,fundingCurrent,profitSplit,payoutFrequency,nextPayout,logo\n${accountCSV}\n\nPayouts\nid,accountId,date,requestedAmount,receivedAmount,currency,method,approvalDate,status\n${payoutCSV}\n\nEquity History\naccountId,date,balance\n${equityCSV}`;
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'propfirm_data.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } else {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'propfirm_data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Dashboard</h2>
+        <div className="flex gap-2">
+          <button onClick={() => exportData('csv')} className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+            <Download size={18} /> Exportar CSV
+          </button>
+          <button onClick={() => exportData('json')} className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+            <Download size={18} /> Exportar JSON
+          </button>
+        </div>
+      </div>
+      <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-4 shadow-lg space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3 className="font-bold text-sm uppercase text-gray-400">Período</h3>
+          <div className="flex gap-2 flex-wrap">
+            {['day', 'week', 'month', 'year', 'ytd'].map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${
+                  period === p ? 'bg-blue-600 text-white shadow-md' : isDark ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {p === 'day' ? 'Dia' : p === 'week' ? 'Semana' : p === 'month' ? 'Mês' : p === 'year' ? 'Ano' : 'YTD'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="border-t border-gray-700/50 my-2"></div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3 className="font-bold text-sm uppercase text-gray-400">Categoria</h3>
+          <div className="flex gap-2 flex-wrap">
+            {['Todas', 'Futuros', 'Forex', 'Pessoal', 'Crypto'].map(cat => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 text-sm rounded-lg font-medium transition-all ${
+                  selectedCategory === cat ? 'bg-blue-600 text-white shadow-md' : isDark ? 'bg-gray-700 text-gray-300 hover:bg-gray-600' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className={`${isDark ? 'bg-gradient-to-br from-blue-900 to-blue-800' : 'bg-gradient-to-br from-blue-500 to-blue-600'} rounded-xl p-6 text-white shadow-xl`}>
+          <div className="flex items-center justify-between mb-4"><DollarSign size={24} className="opacity-80" /><span className="text-xs bg-white/20 px-2 py-1 rounded-full">Recebido</span></div>
+          <div className="text-3xl font-bold mb-1">{fmt(totals.totalReceived)}</div><div className="text-sm opacity-80">Total no período</div>
+        </div>
+        <div className={`${isDark ? 'bg-gradient-to-br from-green-900 to-green-800' : 'bg-gradient-to-br from-green-500 to-green-600'} rounded-xl p-6 text-white shadow-xl`}>
+          <div className="flex items-center justify-between mb-4"><TrendingUp size={24} className="opacity-80" /><span className="text-xs bg-white/20 px-2 py-1 rounded-full"> % Rendimento</span></div>
+          <div className="text-3xl font-bold mb-1">{totals.yieldPercentage.toFixed(1)}%</div><div className="text-sm opacity-80">ROI no período</div>
+        </div>
+        <div className={`${isDark ? 'bg-gradient-to-br from-purple-900 to-purple-800' : 'bg-gradient-to-br from-purple-500 to-purple-600'} rounded-xl p-6 text-white shadow-xl`}>
+          <div className="flex items-center justify-between mb-4"><Wallet size={24} className="opacity-80" /><span className="text-xs bg-white/20 px-2 py-1 rounded-full">Capital Total</span></div>
+          <div className="text-3xl font-bold mb-1">{fmt(totals.totalCapital)}</div><div className="text-sm opacity-80">Soma das contas</div>
+        </div>
+        <div className={`${isDark ? 'bg-gradient-to-br from-orange-900 to-orange-800' : 'bg-gradient-to-br from-orange-500 to-orange-600'} rounded-xl p-6 text-white shadow-xl`}>
+          <div className="flex items-center justify-between mb-4"><BarChart2 size={24} className="opacity-80" /><span className="text-xs bg-white/20 px-2 py-1 rounded-full">Contas Ativas</span></div>
+          <div className="text-3xl font-bold mb-1">{totals.activeAccounts}</div><div className="text-sm opacity-80">Na categoria selecionada</div>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+          <h3 className="text-lg font-bold mb-4">Evolução Mensal (Payouts)</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <AreaChart data={monthlyChartData}>
+              <defs><linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={colors.primary} stopOpacity={0.8}/><stop offset="95%" stopColor={colors.primary} stopOpacity={0.1}/></linearGradient></defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#E5E7EB'} /><XAxis dataKey="month" stroke={isDark ? '#9CA3AF' : '#6B7280'} /><YAxis stroke={isDark ? '#9CA3AF' : '#6B7280'} />
+              <Tooltip contentStyle={{ backgroundColor: isDark ? '#1F2937' : '#FFFFFF', border: 'none', borderRadius: '8px' }} formatter={(value) => fmt(value)} />
+              <Area type="monotone" dataKey="value" stroke={colors.primary} fillOpacity={1} fill="url(#colorValue)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+          <h3 className="text-lg font-bold mb-4">Evolução do Patrimônio</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <AreaChart data={equityChartData}>
+              <defs><linearGradient id="colorEquity" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={colors.success} stopOpacity={0.8}/><stop offset="95%" stopColor={colors.success} stopOpacity={0.1}/></linearGradient></defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#E5E7EB'} />
+              <XAxis dataKey="date" stroke={isDark ? '#9CA3AF' : '#6B7280'} />
+              <YAxis stroke={isDark ? '#9CA3AF' : '#6B7280'} tickFormatter={(value) => fmt(value).replace(/\s?USD|\s?BRL/, '')}/>
+              <Tooltip contentStyle={{ backgroundColor: isDark ? '#1F2937' : '#FFFFFF', border: 'none', borderRadius: '8px' }} formatter={(value) => fmt(value)} />
+              <Area type="monotone" dataKey="value" stroke={colors.success} fillOpacity={1} fill="url(#colorEquity)" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        {selectedCategory === 'Todas' && (
+          <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+            <h3 className="text-lg font-bold mb-4">Distribuição por Categoria</h3>
+            <ResponsiveContainer width="100%" height={250}>
+              <PieChart>
+                <Pie data={categoryChartData} cx="50%" cy="50%" labelLine={false} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} outerRadius={80} fill="#8884d8" dataKey="value">
+                  {categoryChartData.map((entry, index) => (<Cell key={`cell-${index}`} fill={colors.chart[index % colors.chart.length]} />))}
+                </Pie>
+                <Tooltip formatter={(value) => fmt(value)} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+        <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+          <h3 className="text-lg font-bold mb-4">Performance por Conta</h3>
+          <ResponsiveContainer width="100%" height={250}>
+            <BarChart data={filteredAccounts.map(acc => {
+              const accPayouts = filteredPayouts.filter(p => p.accountId === acc.id);
+              const total = accPayouts.reduce((sum, p) => sum + convertToBase(p.receivedAmount, p.currency), 0);
+              return { name: acc.name.split(' - ')[0], valor: total };
+            })}>
+              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#E5E7EB'} />
+              <XAxis dataKey="name" stroke={isDark ? '#9CA3AF' : '#6B7280'} />
+              <YAxis stroke={isDark ? '#9CA3AF' : '#6B7280'} />
+              <Tooltip contentStyle={{ backgroundColor: isDark ? '#1F2937' : '#FFFFFF', border: 'none', borderRadius: '8px' }} formatter={(value) => fmt(value)} />
+              <Bar dataKey="valor" fill={colors.primary} radius={[8, 8, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// src/components/Accounts.js
+import React, { useState, useEffect } from 'react';
+import { Plus, Edit2 } from 'lucide-react';
+
+export default function Accounts({ accounts, setAccounts, baseCurrency, fmt }) {
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState(null);
+  const isDark = document.documentElement.classList.contains('dark');
+
+  const handleAccountSubmit = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const newAccount = {
+      id: editingAccount ? editingAccount.id : `acc${accounts.length + 1}`,
+      name: formData.get('name'),
+      category: formData.get('category'),
+      type: formData.get('type'),
+      status: formData.get('status'),
+      currency: formData.get('currency'),
+      fundingInitial: parseFloat(formData.get('fundingInitial')) || 0,
+      fundingCurrent: parseFloat(formData.get('fundingCurrent')) || 0,
+      profitSplit: parseInt(formData.get('profitSplit')) || 0,
+      payoutFrequency: formData.get('payoutFrequency'),
+      nextPayout: formData.get('nextPayout') || 'N/A',
+      logo: formData.get('logo') || '🏦'
+    };
+    if (editingAccount) {
+      setAccounts(accounts.map(acc => acc.id === editingAccount.id ? newAccount : acc));
+    } else {
+      setAccounts([...accounts, newAccount]);
+    }
+    setAccountModalOpen(false);
+    setEditingAccount(null);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setAccountModalOpen(false);
+        setEditingAccount(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Contas</h2>
+        <button onClick={() => setAccountModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+          <Plus size={18} /> Adicionar Conta
+        </button>
+      </div>
+      <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+        <h3 className="text-lg font-bold mb-4">Lista de Contas</h3>
+        <div className="grid gap-4">
+          {accounts.map(acc => (
+            <div key={acc.id} className="flex items-center justify-between p-4 border-b border-gray-700/50">
+              <div className="flex items-center gap-4">
+                <span className="text-2xl">{acc.logo}</span>
+                <div>
+                  <div className="font-medium">{acc.name}</div>
+                  <div className="text-sm text-gray-400">{acc.category} • {acc.type} • {acc.status}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <div className="font-bold">{fmt(acc.fundingCurrent)}</div>
+                  <div className="text-sm text-gray-400">Inicial: {fmt(acc.fundingInitial)}</div>
+                </div>
+                <button onClick={() => { setEditingAccount(acc); setAccountModalOpen(true); }} className="p-2 hover:bg-gray-700 rounded-lg">
+                  <Edit2 size={18} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {accountModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+          <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} p-6 rounded-xl shadow-xl max-w-md w-full`} onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold mb-4">{editingAccount ? 'Editar Conta' : 'Adicionar Conta'}</h3>
+            <form onSubmit={handleAccountSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium">Nome</label>
+                <input name="name" defaultValue={editingAccount?.name} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Categoria</label>
+                <select name="category" defaultValue={editingAccount?.category} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Futuros</option>
+                  <option>Forex</option>
+                  <option>Pessoal</option>
+                  <option>Crypto</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Tipo</label>
+                <select name="type" defaultValue={editingAccount?.type} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Funded</option>
+                  <option>Challenge</option>
+                  <option>Pessoal</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Status</label>
+                <select name="status" defaultValue={editingAccount?.status} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Ativa</option>
+                  <option>Pausada</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Moeda</label>
+                <select name="currency" defaultValue={editingAccount?.currency} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>USD</option>
+                  <option>BRL</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Funding Inicial</label>
+                <input name="fundingInitial" type="number" defaultValue={editingAccount?.fundingInitial} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Funding Atual</label>
+                <input name="fundingCurrent" type="number" defaultValue={editingAccount?.fundingCurrent} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Profit Split (%)</label>
+                <input name="profitSplit" type="number" defaultValue={editingAccount?.profitSplit} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Frequência de Payout</label>
+                <select name="payoutFrequency" defaultValue={editingAccount?.payoutFrequency} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Weekly</option>
+                  <option>Bi-weekly</option>
+                  <option>Monthly</option>
+                  <option>Anytime</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Próximo Payout</label>
+                <input name="nextPayout" type="date" defaultValue={editingAccount?.nextPayout} className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Logo (Emoji)</label>
+                <input name="logo" defaultValue={editingAccount?.logo || '🏦'} className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => { setAccountModalOpen(false); setEditingAccount(null); }} className="px-4 py-2 rounded-lg bg-gray-500 text-white hover:bg-gray-600">
+                  Cancelar
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                  Salvar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// src/components/Payouts.js
+import React, { useState, useEffect } from 'react';
+import { Plus, Edit2 } from 'lucide-react';
+
+export default function Payouts({ accounts, payouts, setPayouts, baseCurrency, fmt }) {
+  const [payoutModalOpen, setPayoutModalOpen] = useState(false);
+  const [editingPayout, setEditingPayout] = useState(null);
+  const isDark = document.documentElement.classList.contains('dark');
+
+  const handlePayoutSubmit = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const newPayout = {
+      id: editingPayout ? editingPayout.id : payouts.length + 1,
+      accountId: formData.get('accountId'),
+      date: formData.get('date'),
+      requestedAmount: parseFloat(formData.get('requestedAmount')) || 0,
+      receivedAmount: parseFloat(formData.get('receivedAmount')) || 0,
+      currency: formData.get('currency'),
+      method: formData.get('method'),
+      approvalDate: formData.get('approvalDate') || 'N/A',
+      status: formData.get('status')
+    };
+    if (editingPayout) {
+      setPayouts(payouts.map(p => p.id === editingPayout.id ? newPayout : p));
+    } else {
+      setPayouts([...payouts, newPayout]);
+    }
+    setPayoutModalOpen(false);
+    setEditingPayout(null);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setPayoutModalOpen(false);
+        setEditingPayout(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold">Payouts</h2>
+        <button onClick={() => setPayoutModalOpen(true)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+          <Plus size={18} /> Adicionar Payout
+        </button>
+      </div>
+      <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} rounded-xl p-6 shadow-lg`}>
+        <h3 className="text-lg font-bold mb-4">Histórico de Payouts</h3>
+        <div className="grid gap-4">
+          {payouts.map(p => (
+            <div key={p.id} className="flex items-center justify-between p-4 border-b border-gray-700/50">
+              <div>
+                <div className="font-medium">{accounts.find(a => a.id === p.accountId)?.name || 'Unknown'}</div>
+                <div className="text-sm text-gray-400">{p.date} • {p.method} • {p.status}</div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-right">
+                  <div className="font-bold">{fmt(p.receivedAmount)}</div>
+                  <div className="text-sm text-gray-400">Solicitado: {fmt(p.requestedAmount)}</div>
+                </div>
+                <button onClick={() => { setEditingPayout(p); setPayoutModalOpen(true); }} className="p-2 hover:bg-gray-700 rounded-lg">
+                  <Edit2 size={18} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {payoutModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+          <div className={`${isDark ? 'bg-gray-800' : 'bg-white'} p-6 rounded-xl shadow-xl max-w-md w-full`} onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold mb-4">{editingPayout ? 'Editar Payout' : 'Adicionar Payout'}</h3>
+            <form onSubmit={handlePayoutSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium">Conta</label>
+                <select name="accountId" defaultValue={editingPayout?.accountId} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  {accounts.map(acc => (
+                    <option key={acc.id} value={acc.id}>{acc.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Data</label>
+                <input name="date" type="date" defaultValue={editingPayout?.date} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Valor Solicitado</label>
+                <input name="requestedAmount" type="number" defaultValue={editingPayout?.requestedAmount} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Valor Recebido</label>
+                <input name="receivedAmount" type="number" defaultValue={editingPayout?.receivedAmount} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Moeda</label>
+                <select name="currency" defaultValue={editingPayout?.currency} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>USD</option>
+                  <option>BRL</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Método</label>
+                <select name="method" defaultValue={editingPayout?.method} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Bank Wire</option>
+                  <option>Wise</option>
+                  <option>PIX</option>
+                  <option>Crypto</option>
+                  <option>PayPal</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Data de Aprovação</label>
+                <input name="approvalDate" type="date" defaultValue={editingPayout?.approvalDate} className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium">Status</label>
+                <select name="status" defaultValue={editingPayout?.status} required className={`w-full p-2 rounded-lg ${isDark ? 'bg-gray-700 border-gray-600' : 'bg-gray-200 border-gray-300'} border`}>
+                  <option>Completed</option>
+                  <option>Pending</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => { setPayoutModalOpen(false); setEditingPayout(null); }} className="px-4 py-2 rounded-lg bg-gray-500 text-white hover:bg-gray-600">
+                  Cancelar
+                </button>
+                <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+                  Salvar
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// src/index.js
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import './index.css';
+import App from './App';
+import reportWebVitals from './reportWebVitals';
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+// If you want to start measuring performance in your app, pass a function
+// to log results (for example: reportWebVitals(console.log))
+// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
+reportWebVitals();
+
+// src/index.css
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html.dark {
+    background-color: #111827;
+    color: #e5e7eb;
+  }
+  html {
+    background-color: #f3f4f6;
+    color: #1f2937;
+  }
+}
+
+// package.json (exemplo, ajuste conforme necessário)
+{
+  "name": "propfirm-manager",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@testing-library/jest-dom": "^5.17.0",
+    "@testing-library/react": "^13.4.0",
+    "@testing-library/user-event": "^13.5.0",
+    "lucide-react": "^0.441.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.1",
+    "react-scripts": "5.0.1",
+    "recharts": "^2.12.7",
+    "web-vitals": "^2.1.4"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.10"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  }
+}
+
+// tailwind.config.js
+module.exports = {
+  darkMode: 'class',
+  content: ['./src/**/*.{js,jsx,ts,tsx}'],
+  theme: { extend: {} },
+  plugins: [],
+};
